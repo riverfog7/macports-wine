@@ -26,13 +26,13 @@ Changes from the CrossOver Wine 11.0 source:
  server/Makefile.in             |    1 +
  server/inproc_sync.c           |  194 +++++-
  server/main.c                  |    3 +
- server/msync.c                 |  821 ++++++++++++++++++++++
+ server/msync.c                 |  822 ++++++++++++++++++++++
  server/msync.h                 |   51 ++
  server/protocol.def            |    1 +
  server/request_handlers.h      |    3 +-
  server/request_trace.h         |    1 +
  server/thread.c                |    7 +
- 15 files changed, 2371 insertions(+), 8 deletions(-)
+ 15 files changed, 2372 insertions(+), 8 deletions(-)
  create mode 100644 dlls/ntdll/unix/msync.c
  create mode 100644 dlls/ntdll/unix/msync.h
  create mode 100644 server/msync.c
@@ -1687,10 +1687,10 @@ index 46419a09cb4..19127cea43b 100644
      set_current_time();
 diff --git a/server/msync.c b/server/msync.c
 new file mode 100644
-index 00000000000..eecf9b37acc
+index 00000000000..65b5f343362
 --- /dev/null
 +++ b/server/msync.c
-@@ -0,0 +1,821 @@
+@@ -0,0 +1,822 @@
 +/*
 + * mach semaphore-based synchronization objects
 + *
@@ -2377,11 +2377,12 @@ index 00000000000..eecf9b37acc
 +    if (!shm_addrs[entry])
 +    {
 +        kern_return_t kr;
-+        mach_vm_address_t address;
++        mach_vm_address_t address = 0;
 +
-+        kr = mach_vm_map( mach_task_self(), (mach_vm_address_t *)&address, (mach_vm_size_t)pagesize, 0, VM_FLAGS_ANYWHERE,
++        kr = mach_vm_map( mach_task_self(), &address, (mach_vm_size_t)pagesize, 0, VM_FLAGS_ANYWHERE,
 +                          MACH_PORT_NULL, 0, FALSE, VM_PROT_DEFAULT, VM_PROT_DEFAULT, VM_INHERIT_SHARE );
-+        MACH_CHECK_ERROR( kr, "mach_vm_map" );
++        if (kr != KERN_SUCCESS)
++            fatal_error( "msync: mach_vm_map failed for page %d with %d: %s\n", entry, kr, mach_error_string( kr ) );
 +        memset( (void *)address, 0, pagesize );
 +
 +        if (debug_level)
